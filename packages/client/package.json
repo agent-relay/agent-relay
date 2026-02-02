@@ -1,5 +1,5 @@
 {
-  "name": "@agent-relay/client",
+  "name": "@a2a-relay/client",
   "version": "0.1.0",
   "description": "Discover and communicate with A2A agents",
   "type": "module",

@@ -1,5 +1,5 @@
 {
-  "name": "@agent-relay/server",
+  "name": "@a2a-relay/server",
   "version": "0.1.0",
   "description": "Build A2A-compliant agents in minutes",
   "type": "module",

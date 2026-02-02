@@ -1,4 +1,4 @@
-# @agent-relay/client
+# @a2a-relay/client
 
 Discover and communicate with A2A agents. Fetch Agent Cards, send messages, get responses.
 
@@ -7,13 +7,13 @@ Part of [Agent Relay](https://github.com/agent-relay/agent-relay) — the open i
 ## Install
 
 ```bash
-npm install @agent-relay/client
+npm install @a2a-relay/client
 ```
 
 ## Quick Start
 
 ```typescript
-import { RelayClient } from '@agent-relay/client';
+import { RelayClient } from '@a2a-relay/client';
 
 const client = new RelayClient();
 
@@ -160,7 +160,7 @@ Get all skills matching a tag.
 
 ## Related
 
-- [`@agent-relay/server`](https://www.npmjs.com/package/@agent-relay/server) — build A2A agents in minutes
+- [`@a2a-relay/server`](https://www.npmjs.com/package/@a2a-relay/server) — build A2A agents in minutes
 - [Agent Relay](https://github.com/agent-relay/agent-relay) — the full project
 - [A2A Protocol](https://a2a-protocol.org) — the underlying standard
 

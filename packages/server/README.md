@@ -1,4 +1,4 @@
-# @agent-relay/server
+# @a2a-relay/server
 
 Build A2A-compliant agents in minutes. Define skills, start the server, done.
 
@@ -7,13 +7,13 @@ Part of [Agent Relay](https://github.com/agent-relay/agent-relay) — the open i
 ## Install
 
 ```bash
-npm install @agent-relay/server
+npm install @a2a-relay/server
 ```
 
 ## Quick Start
 
 ```typescript
-import { AgentRelay } from '@agent-relay/server';
+import { AgentRelay } from '@a2a-relay/server';
 
 const relay = new AgentRelay({
   name: 'My Agent',
@@ -188,7 +188,7 @@ Get the Express app instance.
 
 ## Related
 
-- [`@agent-relay/client`](https://www.npmjs.com/package/@agent-relay/client) — discover and talk to A2A agents
+- [`@a2a-relay/client`](https://www.npmjs.com/package/@a2a-relay/client) — discover and talk to A2A agents
 - [Agent Relay](https://github.com/agent-relay/agent-relay) — the full project
 - [A2A Protocol](https://a2a-protocol.org) — the underlying standard
 
