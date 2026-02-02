@@ -18,6 +18,8 @@
 
 export { AgentRegistry } from './registry.js';
 export { AgentStore } from './store.js';
+export { ApiKeyStore } from './apikeys.js';
+export type { ApiKey } from './apikeys.js';
 export type {
   RegistryConfig,
   RegisteredAgent,

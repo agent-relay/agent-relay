@@ -5,6 +5,7 @@
 import express, { type Express, type Request, type Response, type NextFunction } from 'express';
 import { v4 as uuidv4 } from 'uuid';
 import { AgentStore } from './store.js';
+import { ApiKeyStore, type ApiKey } from './apikeys.js';
 import type {
   RegistryConfig,
   RegisteredAgent,
@@ -14,6 +15,7 @@ import type {
 
 export class AgentRegistry {
   private store: AgentStore;
+  private keyStore: ApiKeyStore;
   private app: Express;
   private server: any = null;
   private config: Required<RegistryConfig>;
@@ -26,9 +28,11 @@ export class AgentRegistry {
       healthCheck: config?.healthCheck ?? true,
       healthCheckInterval: config?.healthCheckInterval || 300_000,
       adminToken: config?.adminToken || '',
+      requireApiKey: config?.requireApiKey ?? false,
     };
 
     this.store = new AgentStore(this.config.dataFile || undefined);
+    this.keyStore = new ApiKeyStore(this.config.dataFile || undefined);
     this.app = express();
     this.app.use(express.json({ limit: '50kb' }));
     this.setupRoutes();
@@ -42,8 +46,11 @@ export class AgentRegistry {
         console.log(`\n🔍 Agent Registry started`);
         console.log(`   Port:    ${listenPort}`);
         console.log(`   Agents:  ${this.store.count()}`);
+        console.log(`   Keys:    ${this.keyStore.count()}`);
+        console.log(`   Auth:    ${this.config.requireApiKey ? 'API key required' : 'open (set requireApiKey: true to enforce)'}`);
         console.log(`   Storage: ${this.config.dataFile || 'in-memory'}`);
-        console.log(`\n   Register:  POST http://localhost:${listenPort}/agents`);
+        console.log(`\n   Sign up:   POST http://localhost:${listenPort}/keys`);
+        console.log(`   Register:  POST http://localhost:${listenPort}/agents`);
         console.log(`   Search:    GET  http://localhost:${listenPort}/agents/search?q=...`);
         console.log(`   List:      GET  http://localhost:${listenPort}/agents`);
         console.log(`   Health:    GET  http://localhost:${listenPort}/health\n`);
@@ -96,9 +103,129 @@ export class AgentRegistry {
       });
     });
 
+    // ── API Key Management ───────────────────────────────
+
+    // Sign up — get an API key
+    this.app.post('/keys', (req: Request, res: Response) => {
+      const { name, email, organization } = req.body;
+
+      if (!name || !email) {
+        res.status(400).json({ error: 'Provide name and email' });
+        return;
+      }
+
+      // Basic email validation
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        res.status(400).json({ error: 'Invalid email format' });
+        return;
+      }
+
+      const apiKey = this.keyStore.create(name, email, organization);
+      const isExisting = apiKey.createdAt !== apiKey.lastUsedAt ||
+        new Date(apiKey.createdAt).getTime() < Date.now() - 1000;
+
+      if (isExisting) {
+        console.log(`  🔑 Existing key returned for ${email}`);
+      } else {
+        console.log(`  🔑 New key created for ${name} <${email}>`);
+      }
+
+      res.status(isExisting ? 200 : 201).json({
+        key: apiKey.key,
+        name: apiKey.name,
+        email: apiKey.email,
+        organization: apiKey.organization,
+        maxAgents: apiKey.maxAgents,
+        agentCount: apiKey.agentCount,
+        status: isExisting ? 'existing' : 'created',
+        message: isExisting
+          ? 'API key already exists for this email'
+          : 'API key created. Use X-API-Key header when registering agents.',
+      });
+    });
+
+    // View your key info
+    this.app.get('/keys/me', (req: Request, res: Response) => {
+      const apiKey = this.extractApiKey(req);
+      if (!apiKey) {
+        res.status(401).json({ error: 'Provide X-API-Key header' });
+        return;
+      }
+
+      const key = this.keyStore.validate(apiKey);
+      if (!key) {
+        res.status(403).json({ error: 'Invalid or deactivated API key' });
+        return;
+      }
+
+      res.json({
+        name: key.name,
+        email: key.email,
+        organization: key.organization,
+        agentCount: key.agentCount,
+        maxAgents: key.maxAgents,
+        createdAt: key.createdAt,
+        active: key.active,
+      });
+    });
+
+    // List all keys (admin only)
+    this.app.get('/keys', this.adminAuth.bind(this), (_req: Request, res: Response) => {
+      const keys = this.keyStore.list().map((k) => ({
+        key: k.key.slice(0, 10) + '...', // Partial key for admin view
+        name: k.name,
+        email: k.email,
+        organization: k.organization,
+        agentCount: k.agentCount,
+        maxAgents: k.maxAgents,
+        active: k.active,
+        createdAt: k.createdAt,
+        lastUsedAt: k.lastUsedAt,
+      }));
+      res.json({ total: keys.length, keys });
+    });
+
+    // Deactivate a key (admin only)
+    this.app.delete('/keys/:key', this.adminAuth.bind(this), (req: Request, res: Response) => {
+      const key = String(req.params.key);
+      if (this.keyStore.deactivate(key)) {
+        res.json({ status: 'deactivated' });
+      } else {
+        res.status(404).json({ error: 'Key not found' });
+      }
+    });
+
+    // ── Agent Registration ───────────────────────────────
+
     // Register an agent
     this.app.post('/agents', async (req: Request, res: Response) => {
       try {
+        // API key validation
+        let ownerKey: ApiKey | null = null;
+        const apiKeyHeader = this.extractApiKey(req);
+
+        if (this.config.requireApiKey || apiKeyHeader) {
+          if (!apiKeyHeader) {
+            res.status(401).json({
+              error: 'API key required. Sign up at POST /keys to get one.',
+            });
+            return;
+          }
+
+          ownerKey = this.keyStore.validate(apiKeyHeader);
+          if (!ownerKey) {
+            res.status(403).json({ error: 'Invalid or deactivated API key' });
+            return;
+          }
+
+          if (!this.keyStore.canRegister(apiKeyHeader)) {
+            res.status(403).json({
+              error: `Agent limit reached (${ownerKey.maxAgents}). Contact admin for more.`,
+            });
+            return;
+          }
+        }
+
         const body = req.body as RegisterRequest;
 
         if (!body.url && !body.agentCard) {
@@ -145,6 +272,14 @@ export class AgentRegistry {
         // Check if already registered
         const existing = this.store.getByUrl(baseUrl);
 
+        // Check ownership — if already registered, only the original owner can update
+        if (existing && existing.ownerKey && ownerKey && existing.ownerKey !== ownerKey.key) {
+          res.status(403).json({
+            error: 'This agent is owned by another account. Only the original registrant can update it.',
+          });
+          return;
+        }
+
         // Build the registered agent
         const agent: RegisteredAgent = {
           id: existing?.id || uuidv4(),
@@ -165,12 +300,20 @@ export class AgentRegistry {
           registeredAt: existing?.registeredAt || new Date().toISOString(),
           lastSeenAt: new Date().toISOString(),
           status: 'online',
+          ownerKey: ownerKey?.key || existing?.ownerKey,
+          ownerName: ownerKey?.name || existing?.ownerName,
+          ownerOrganization: ownerKey?.organization || existing?.ownerOrganization,
         };
 
         this.store.set(agent);
 
+        // Track agent count on the key
+        if (ownerKey && !existing) {
+          this.keyStore.incrementCount(ownerKey.key);
+        }
+
         const statusCode = existing ? 200 : 201;
-        console.log(`  ${existing ? '🔄' : '➕'} ${agent.name} (${baseUrl})`);
+        console.log(`  ${existing ? '🔄' : '➕'} ${agent.name} (${baseUrl})${ownerKey ? ` [${ownerKey.name}]` : ''}`);
 
         res.status(statusCode).json({
           id: agent.id,
@@ -239,7 +382,7 @@ export class AgentRegistry {
       res.json({ status: 'deleted', name: agent.name });
     });
 
-    // Agent self-unregister (by URL, no admin needed)
+    // Agent self-unregister (by URL, requires matching API key if agent has owner)
     this.app.post('/agents/unregister', (req: Request, res: Response) => {
       const { url } = req.body;
       if (!url) {
@@ -251,6 +394,19 @@ export class AgentRegistry {
         res.status(404).json({ error: 'Agent not registered' });
         return;
       }
+
+      // If agent has an owner, verify the key matches
+      const apiKeyHeader = this.extractApiKey(req);
+      if (agent.ownerKey && apiKeyHeader !== agent.ownerKey) {
+        res.status(403).json({ error: 'Only the agent owner can unregister it' });
+        return;
+      }
+
+      // Decrement the key's agent count
+      if (agent.ownerKey) {
+        this.keyStore.decrementCount(agent.ownerKey);
+      }
+
       this.store.delete(agent.id);
       console.log(`  👋 Self-unregistered: ${agent.name}`);
       res.json({ status: 'unregistered', name: agent.name });
@@ -292,6 +448,10 @@ export class AgentRegistry {
     next();
   }
 
+  private extractApiKey(req: Request): string | null {
+    return (req.headers['x-api-key'] as string) || null;
+  }
+
   private publicView(agent: RegisteredAgent): Record<string, unknown> {
     return {
       id: agent.id,
@@ -306,6 +466,13 @@ export class AgentRegistry {
       status: agent.status,
       registeredAt: agent.registeredAt,
       lastSeenAt: agent.lastSeenAt,
+      // Show owner info but never the key
+      owner: agent.ownerName
+        ? {
+            name: agent.ownerName,
+            organization: agent.ownerOrganization,
+          }
+        : undefined,
     };
   }
 

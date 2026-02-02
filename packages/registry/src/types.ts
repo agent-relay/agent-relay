@@ -51,6 +51,15 @@ export interface RegisteredAgent {
 
   /** Is the agent currently reachable? */
   status: 'online' | 'offline' | 'unknown';
+
+  /** API key that registered this agent (hidden from public view) */
+  ownerKey?: string;
+
+  /** Owner name (from API key) */
+  ownerName?: string;
+
+  /** Owner organization (from API key) */
+  ownerOrganization?: string;
 }
 
 /** Request body for registering an agent */
@@ -104,4 +113,7 @@ export interface RegistryConfig {
 
   /** Admin token for protected endpoints (delete, etc.) */
   adminToken?: string;
+
+  /** Require API keys for registration (default: false for backward compat) */
+  requireApiKey?: boolean;
 }
