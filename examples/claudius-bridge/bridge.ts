@@ -6,36 +6,122 @@
  * 2. Forwards incoming A2A messages to Clawdbot via the Gateway WebSocket
  * 3. Returns Claudius's responses as standard A2A messages
  *
- * Usage:
- *   GATEWAY_URL=ws://localhost:18789 GATEWAY_TOKEN=your-token tsx bridge.ts
+ * Security:
+ * - Bearer token auth (set BRIDGE_TOKENS, comma-separated)
+ * - Per-IP rate limiting (default: 10 req/min)
+ * - Daily request cap (default: 500/day)
+ * - Max message size and length limits
+ * - Kill switch via /admin/disable endpoint
  *
- * Then any A2A client can discover and talk to Claudius:
+ * Usage:
+ *   GATEWAY_TOKEN=your-token BRIDGE_TOKENS=secret1,secret2 tsx bridge.ts
+ *
+ * Then any authenticated A2A client can discover and talk to Claudius:
  *   curl http://localhost:3001/.well-known/agent-card.json
  */
 
 import { AgentRelay } from '@a2a-relay/server';
 import { GatewayClient } from './gateway-client.js';
+import { createSecurityMiddleware } from './security.js';
 
-const GATEWAY_URL = process.env.GATEWAY_URL || 'ws://localhost:18789';
+// ── Config ─────────────────────────────────────────────────
+
+const GATEWAY_URL = process.env.GATEWAY_URL || 'ws://127.0.0.1:18789';
 const GATEWAY_TOKEN = process.env.GATEWAY_TOKEN || 'undefined';
 const BRIDGE_PORT = parseInt(process.env.BRIDGE_PORT || '3001');
 
-// Create the gateway client (shared connection)
+// Auth tokens for A2A clients (comma-separated)
+const BRIDGE_TOKENS = process.env.BRIDGE_TOKENS
+  ? process.env.BRIDGE_TOKENS.split(',').map((t) => t.trim()).filter(Boolean)
+  : [];
+
+// Admin token for kill switch / stats (separate from client tokens)
+const ADMIN_TOKEN = process.env.ADMIN_TOKEN || '';
+
+// Security settings
+const RATE_LIMIT = parseInt(process.env.RATE_LIMIT || '10');
+const RATE_WINDOW = parseInt(process.env.RATE_WINDOW || '60000');
+const DAILY_CAP = parseInt(process.env.DAILY_CAP || '500');
+const MAX_MESSAGE_LENGTH = parseInt(process.env.MAX_MESSAGE_LENGTH || '5000');
+
+// ── Gateway Client ─────────────────────────────────────────
+
 const gateway = new GatewayClient({
   url: GATEWAY_URL,
   token: GATEWAY_TOKEN,
 });
 
-// Create the A2A relay
+// ── Security ───────────────────────────────────────────────
+
+const security = createSecurityMiddleware({
+  rateLimit: RATE_LIMIT,
+  rateWindow: RATE_WINDOW,
+  dailyCap: DAILY_CAP,
+  maxMessageLength: MAX_MESSAGE_LENGTH,
+});
+
+// ── A2A Relay ──────────────────────────────────────────────
+
+const authConfig = BRIDGE_TOKENS.length > 0
+  ? { type: 'bearer' as const, tokens: BRIDGE_TOKENS }
+  : undefined;
+
 const relay = new AgentRelay({
   name: 'Claudius',
   description: 'AI companion and thought partner. Ask me anything — I can search the web, help with code, explain concepts, and have real conversations.',
   version: '0.1.0',
   provider: { organization: 'Agent Relay' },
   url: process.env.PUBLIC_URL,
+  auth: authConfig,
 });
 
-// Skill 1: General conversation
+// Mount security middleware
+// Express processes middleware in registration order, and AgentRelay
+// sets up routes in the constructor. To ensure security runs first,
+// we prepend it to the router stack.
+const app = relay.getApp();
+{
+  // Force router initialization
+  app.use(security.middleware);
+  // Move our security middleware to the front (after express.json)
+  const router = (app as any)._router;
+  if (router?.stack) {
+    const secLayer = router.stack.pop(); // our middleware (just added)
+    // Insert after the first 2 built-in layers (query parser + express init)
+    router.stack.splice(2, 0, secLayer);
+  }
+}
+const adminAuth = (req: any, res: any, next: any) => {
+  if (!ADMIN_TOKEN) {
+    res.status(403).json({ error: 'Admin endpoint not configured' });
+    return;
+  }
+  const token = req.headers.authorization?.replace(/^Bearer\s+/i, '');
+  if (token !== ADMIN_TOKEN) {
+    res.status(403).json({ error: 'Invalid admin token' });
+    return;
+  }
+  next();
+};
+
+app.get('/admin/stats', adminAuth, (_req: any, res: any) => {
+  res.json(security.stats());
+});
+
+app.post('/admin/disable', adminAuth, (_req: any, res: any) => {
+  security.disable();
+  console.log('⚠️  Bridge DISABLED via admin endpoint');
+  res.json({ status: 'disabled' });
+});
+
+app.post('/admin/enable', adminAuth, (_req: any, res: any) => {
+  security.enable();
+  console.log('✅ Bridge RE-ENABLED via admin endpoint');
+  res.json({ status: 'enabled' });
+});
+
+// ── Skills ─────────────────────────────────────────────────
+
 relay.skill({
   id: 'ask',
   name: 'Ask Claudius',
@@ -53,7 +139,6 @@ relay.skill({
   },
 });
 
-// Skill 2: Web research
 relay.skill({
   id: 'research',
   name: 'Web Research',
@@ -72,7 +157,6 @@ relay.skill({
   },
 });
 
-// Skill 3: Code help
 relay.skill({
   id: 'code',
   name: 'Code Help',
@@ -90,7 +174,8 @@ relay.skill({
   },
 });
 
-// Start everything
+// ── Start ──────────────────────────────────────────────────
+
 async function main() {
   console.log('🔌 Connecting to Clawdbot gateway...');
   console.log(`   URL: ${GATEWAY_URL}`);
@@ -108,10 +193,16 @@ async function main() {
 
   console.log('');
   console.log('🏛️  Claudius is now available as an A2A agent!');
-  console.log('   Other agents can discover and talk to me.\n');
+  console.log('');
+  console.log('   Security:');
+  console.log(`     Auth:        ${BRIDGE_TOKENS.length > 0 ? `Bearer token (${BRIDGE_TOKENS.length} token${BRIDGE_TOKENS.length > 1 ? 's' : ''})` : '⚠️  OPEN (no auth — set BRIDGE_TOKENS)'}`);
+  console.log(`     Rate limit:  ${RATE_LIMIT} req/${RATE_WINDOW / 1000}s per IP`);
+  console.log(`     Daily cap:   ${DAILY_CAP} requests/day`);
+  console.log(`     Max message: ${MAX_MESSAGE_LENGTH} chars`);
+  console.log(`     Admin API:   ${ADMIN_TOKEN ? 'enabled' : 'disabled (set ADMIN_TOKEN)'}`);
+  console.log('');
 }
 
-// Graceful shutdown
 process.on('SIGINT', () => {
   console.log('\nShutting down...');
   gateway.disconnect();
