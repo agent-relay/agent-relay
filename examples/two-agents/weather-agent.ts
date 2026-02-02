@@ -7,7 +7,7 @@
  * Port: 4001
  */
 
-import { AgentRelay } from '@agent-relay/server';
+import { AgentRelay } from '@a2a-relay/server';
 
 // Simulated weather data (in production, this would call a real API)
 const weatherData: Record<string, { temp: number; condition: string; humidity: number }> = {

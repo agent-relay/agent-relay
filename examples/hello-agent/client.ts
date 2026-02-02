@@ -5,7 +5,7 @@
  * Then: pnpm test-client
  */
 
-import { RelayClient } from '@agent-relay/client';
+import { RelayClient } from '@a2a-relay/client';
 
 async function main() {
   const client = new RelayClient();

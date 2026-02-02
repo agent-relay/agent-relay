@@ -10,10 +10,22 @@ importers:
 
   examples/hello-agent:
     dependencies:
-      '@agent-relay/client':
+      '@a2a-relay/client':
         specifier: workspace:*
         version: link:../../packages/client
-      '@agent-relay/server':
+      '@a2a-relay/server':
+        specifier: workspace:*
+        version: link:../../packages/server
+      tsx:
+        specifier: ^4.0.0
+        version: 4.21.0
+
+  examples/llm-agent:
+    dependencies:
+      '@a2a-relay/client':
+        specifier: workspace:*
+        version: link:../../packages/client
+      '@a2a-relay/server':
         specifier: workspace:*
         version: link:../../packages/server
       tsx:
@@ -22,10 +34,10 @@ importers:
 
   examples/two-agents:
     dependencies:
-      '@agent-relay/client':
+      '@a2a-relay/client':
         specifier: workspace:*
         version: link:../../packages/client
-      '@agent-relay/server':
+      '@a2a-relay/server':
         specifier: workspace:*
         version: link:../../packages/server
       tsx:
@@ -67,6 +79,18 @@ importers:
         specifier: ^5.7.0
         version: 5.9.3
 
+  templates/starter-agent:
+    dependencies:
+      '@a2a-relay/client':
+        specifier: ^0.1.0
+        version: 0.1.0
+      '@a2a-relay/server':
+        specifier: ^0.1.0
+        version: 0.1.0
+      tsx:
+        specifier: ^4.0.0
+        version: 4.21.0
+
 packages:
 
   '@a2a-js/sdk@0.3.9':
@@ -83,6 +107,14 @@ packages:
         optional: true
       express:
         optional: true
+
+  '@a2a-relay/client@0.1.0':
+    resolution: {integrity: sha512-/GrIQKSwLLxbmrn21gopEfWn9dISz40xZ6/P8gmxg9YOBbyikSdSXcOiVHxEtpbDIGUn+UoAQRQG821OG0Q9lg==}
+    engines: {node: '>=18.0.0'}
+
+  '@a2a-relay/server@0.1.0':
+    resolution: {integrity: sha512-N8mMKOFh0/E6fons8xESyL9Hw8XO+YhheaWJ54AiGDk+4TzJgZWvnKVFxiSEXzAk3Qt37EV/yNydSbQP4R+4UA==}
+    engines: {node: '>=18.0.0'}
 
   '@esbuild/aix-ppc64@0.27.2':
     resolution: {integrity: sha512-GZMB+a0mOMZs4MpDbj8RJp4cw+w1WV5NYD6xzgvzUJ5Ek2jerwfO2eADyI6ExDSUED+1X8aMbegahsJi+8mgpw==}
@@ -577,6 +609,20 @@ snapshots:
       uuid: 11.1.0
     optionalDependencies:
       express: 4.22.1
+
+  '@a2a-relay/client@0.1.0':
+    dependencies:
+      uuid: 11.1.0
+
+  '@a2a-relay/server@0.1.0':
+    dependencies:
+      '@a2a-js/sdk': 0.3.9(express@4.22.1)
+      express: 4.22.1
+      uuid: 11.1.0
+    transitivePeerDependencies:
+      - '@bufbuild/protobuf'
+      - '@grpc/grpc-js'
+      - supports-color
 
   '@esbuild/aix-ppc64@0.27.2':
     optional: true

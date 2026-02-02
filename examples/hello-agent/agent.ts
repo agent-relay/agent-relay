@@ -5,7 +5,7 @@
  * Then in another terminal: pnpm test-client
  */
 
-import { AgentRelay } from '@agent-relay/server';
+import { AgentRelay } from '@a2a-relay/server';
 
 const relay = new AgentRelay({
   name: 'Hello Agent',

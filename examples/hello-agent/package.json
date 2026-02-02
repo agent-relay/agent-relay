@@ -1,5 +1,5 @@
 {
-  "name": "@agent-relay/example-hello",
+  "name": "@a2a-relay/example-hello",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -8,8 +8,8 @@
     "test-client": "tsx client.ts"
   },
   "dependencies": {
-    "@agent-relay/server": "workspace:*",
-    "@agent-relay/client": "workspace:*",
+    "@a2a-relay/server": "workspace:*",
+    "@a2a-relay/client": "workspace:*",
     "tsx": "^4.0.0"
   }
 }

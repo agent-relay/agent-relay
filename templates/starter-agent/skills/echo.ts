@@ -10,7 +10,7 @@
  *   - handler: your logic (receives context, returns string or SkillResult)
  */
 
-import type { SkillDefinition } from '@agent-relay/server';
+import type { SkillDefinition } from '@a2a-relay/server';
 
 export const echoSkill: SkillDefinition = {
   id: 'echo',

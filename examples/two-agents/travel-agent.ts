@@ -9,8 +9,8 @@
  * Port: 4002
  */
 
-import { AgentRelay } from '@agent-relay/server';
-import { RelayClient } from '@agent-relay/client';
+import { AgentRelay } from '@a2a-relay/server';
+import { RelayClient } from '@a2a-relay/client';
 
 // The Travel Agent knows about the Weather Agent
 // In production, this could come from a registry search

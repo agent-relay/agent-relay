@@ -13,7 +13,7 @@
  *   Terminal 3: pnpm demo        (runs this demo)
  */
 
-import { RelayClient } from '@agent-relay/client';
+import { RelayClient } from '@a2a-relay/client';
 
 const DIVIDER = '═'.repeat(60);
 

@@ -1,0 +1,18 @@
+{
+  "name": "@a2a-relay/example-llm",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "tsx agent.ts",
+    "start:openai": "LLM_PROVIDER=openai tsx agent.ts",
+    "start:anthropic": "LLM_PROVIDER=anthropic tsx agent.ts",
+    "start:ollama": "LLM_PROVIDER=ollama tsx agent.ts",
+    "test-client": "tsx client.ts"
+  },
+  "dependencies": {
+    "@a2a-relay/server": "workspace:*",
+    "@a2a-relay/client": "workspace:*",
+    "tsx": "^4.0.0"
+  }
+}

@@ -11,7 +11,7 @@
  *   http://localhost:3000/.well-known/agent-card.json
  */
 
-import { AgentRelay } from '@agent-relay/server';
+import { AgentRelay } from '@a2a-relay/server';
 import { readFileSync } from 'fs';
 
 // Load config
