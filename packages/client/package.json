@@ -11,11 +11,23 @@
       "types": "./dist/index.d.ts"
     }
   },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
   "scripts": {
     "build": "tsc",
     "dev": "tsc --watch",
     "test": "echo 'no tests yet'"
   },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/agent-relay/agent-relay.git",
+    "directory": "packages/client"
+  },
+  "homepage": "https://github.com/agent-relay/agent-relay",
+  "author": "Agent Relay Contributors",
   "license": "MIT",
   "dependencies": {
     "uuid": "^11.1.0"
