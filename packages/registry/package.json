@@ -1,0 +1,53 @@
+{
+  "name": "@a2a-relay/registry",
+  "version": "0.1.0",
+  "description": "Open agent registry — discover and register A2A agents",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": "./dist/index.js",
+      "types": "./dist/index.d.ts"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch",
+    "start": "node dist/standalone.js",
+    "test": "echo 'no tests yet'"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/agent-relay/agent-relay.git",
+    "directory": "packages/registry"
+  },
+  "homepage": "https://github.com/agent-relay/agent-relay",
+  "author": "Agent Relay Contributors",
+  "license": "MIT",
+  "dependencies": {
+    "express": "^4.21.0",
+    "uuid": "^11.1.0"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.0",
+    "@types/uuid": "^10.0.0",
+    "typescript": "^5.7.0"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "keywords": [
+    "a2a",
+    "agent",
+    "registry",
+    "discovery",
+    "agent-relay",
+    "agent-to-agent"
+  ]
+}
