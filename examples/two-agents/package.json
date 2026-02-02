@@ -1,0 +1,16 @@
+{
+  "name": "@agent-relay/example-two-agents",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "weather": "tsx weather-agent.ts",
+    "travel": "tsx travel-agent.ts",
+    "demo": "tsx demo.ts"
+  },
+  "dependencies": {
+    "@agent-relay/server": "workspace:*",
+    "@agent-relay/client": "workspace:*",
+    "tsx": "^4.0.0"
+  }
+}

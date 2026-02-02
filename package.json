@@ -1,0 +1,16 @@
+{
+  "name": "agent-relay",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The open infrastructure for the agent economy",
+  "license": "MIT",
+  "scripts": {
+    "build": "pnpm -r build",
+    "dev": "pnpm -r --parallel dev",
+    "lint": "pnpm -r lint",
+    "test": "pnpm -r test"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "name": "@agent-relay/client",
+  "version": "0.1.0",
+  "description": "Discover and communicate with A2A agents",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": "./dist/index.js",
+      "types": "./dist/index.d.ts"
+    }
+  },
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch",
+    "test": "echo 'no tests yet'"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "uuid": "^11.1.0"
+  },
+  "devDependencies": {
+    "@types/uuid": "^10.0.0",
+    "typescript": "^5.7.0"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "keywords": [
+    "a2a",
+    "agent",
+    "agent-relay",
+    "ai",
+    "agent-to-agent",
+    "client"
+  ]
+}

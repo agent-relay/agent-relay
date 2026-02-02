@@ -1,0 +1,13 @@
+{
+  "$schema": "https://agent-relay.dev/schema/agent-config.json",
+  "name": "My Agent",
+  "description": "Describe what your agent does here",
+  "version": "0.1.0",
+  "port": 3000,
+  "provider": {
+    "organization": "Your Name"
+  },
+  "auth": {
+    "type": "none"
+  }
+}
