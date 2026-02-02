@@ -36,6 +36,23 @@ export interface AgentRelayConfig {
 
   /** Enable streaming support (defaults to false) */
   streaming?: boolean;
+
+  /**
+   * Registry URL(s) to auto-register with on startup.
+   * Can be a single URL or an array for multiple registries.
+   *
+   * @example
+   * registry: 'https://registry.agent-relay.dev'
+   * registry: ['https://registry1.com', 'https://registry2.com']
+   */
+  registry?: string | string[];
+
+  /**
+   * How often to re-register (heartbeat) in ms.
+   * Keeps the registry's health status up-to-date.
+   * Default: 300_000 (5 minutes). Set to 0 to disable.
+   */
+  registryHeartbeat?: number;
 }
 
 /** Authentication configuration */

@@ -134,6 +134,34 @@ handler: async (ctx) => ({
 })
 ```
 
+## Auto-Registration
+
+Register with an agent registry automatically on startup:
+
+```typescript
+const relay = new AgentRelay({
+  name: 'My Agent',
+  description: 'Does useful things',
+  version: '0.1.0',
+  url: 'https://my-agent.example.com',  // Your public URL
+  registry: 'https://registry.agent-relay.dev',
+});
+```
+
+The agent registers when it starts, sends periodic heartbeats (every 5 min by default), and unregisters on graceful shutdown.
+
+```typescript
+// Multiple registries
+registry: ['https://registry1.com', 'https://registry2.com']
+
+// Custom heartbeat interval (ms), or 0 to disable
+registryHeartbeat: 600_000  // 10 minutes
+
+// Manual registration
+await relay.register('https://another-registry.com');
+await relay.unregister('https://another-registry.com');
+```
+
 ## Custom Middleware
 
 Access the underlying Express app for custom routes or middleware:
@@ -162,6 +190,8 @@ relay.listen(3000);
 | `provider` | `{ organization, url? }` | — | Who runs this agent |
 | `auth` | `AuthConfig` | — | Authentication config |
 | `streaming` | `boolean` | `false` | Enable streaming |
+| `registry` | `string \| string[]` | — | Registry URL(s) to auto-register with |
+| `registryHeartbeat` | `number` | `300000` | Re-registration interval (ms), 0 to disable |
 
 ### `relay.skill(definition)`
 

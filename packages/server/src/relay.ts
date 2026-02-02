@@ -25,6 +25,8 @@ export class AgentRelay {
   private skills: Map<string, SkillDefinition> = new Map();
   private app: Express;
   private server: any = null;
+  private registryTimer: ReturnType<typeof setInterval> | null = null;
+  private registryIds: Map<string, string> = new Map(); // registryUrl → agentId
 
   constructor(config: AgentRelayConfig) {
     this.config = {
@@ -73,20 +75,51 @@ export class AgentRelay {
         console.log(`   A2A (RPC):   http://localhost:${listenPort}/a2a/jsonrpc`);
         console.log(`   A2A (REST):  http://localhost:${listenPort}/a2a/rest`);
         console.log(`   Health:      http://localhost:${listenPort}/health\n`);
+
+        // Auto-register with registries
+        if (this.config.registry) {
+          this.registerWithRegistries().catch(() => {});
+        }
+
         resolve();
       });
     });
   }
 
   /**
-   * Stop the server.
+   * Stop the server and unregister from registries.
    */
   async stop(): Promise<void> {
+    // Stop heartbeat timer
+    if (this.registryTimer) {
+      clearInterval(this.registryTimer);
+      this.registryTimer = null;
+    }
+
+    // Unregister from all registries
+    if (this.registryIds.size > 0) {
+      await this.unregisterFromRegistries().catch(() => {});
+    }
+
     if (this.server) {
       return new Promise((resolve) => {
         this.server.close(() => resolve());
       });
     }
+  }
+
+  /**
+   * Manually register with a registry (or re-register).
+   */
+  async register(registryUrl: string): Promise<{ id: string; status: string }> {
+    return this.registerWithRegistry(registryUrl);
+  }
+
+  /**
+   * Manually unregister from a registry.
+   */
+  async unregister(registryUrl: string): Promise<void> {
+    return this.unregisterFromRegistry(registryUrl);
   }
 
   /**
@@ -367,5 +400,110 @@ export class AgentRelay {
       parts: result.parts,
       ...(message.contextId && { contextId: message.contextId }),
     };
+  }
+
+  // ── Registry Integration ─────────────────────────────────
+
+  /**
+   * Register with all configured registries.
+   */
+  private async registerWithRegistries(): Promise<void> {
+    const urls = this.getRegistryUrls();
+    if (urls.length === 0) return;
+
+    console.log(`   📡 Registering with ${urls.length} registr${urls.length === 1 ? 'y' : 'ies'}...`);
+
+    const results = await Promise.allSettled(
+      urls.map((url) => this.registerWithRegistry(url))
+    );
+
+    for (let i = 0; i < results.length; i++) {
+      const result = results[i];
+      if (result.status === 'fulfilled') {
+        console.log(`   ✅ ${urls[i]} → ${result.value.status} (id: ${result.value.id})`);
+      } else {
+        console.log(`   ⚠️  ${urls[i]} → failed: ${result.reason?.message || 'unknown'}`);
+      }
+    }
+
+    // Start heartbeat
+    const heartbeatMs = this.config.registryHeartbeat ?? 300_000;
+    if (heartbeatMs > 0) {
+      this.registryTimer = setInterval(
+        () => this.registerWithRegistries().catch(() => {}),
+        heartbeatMs
+      );
+    }
+  }
+
+  /**
+   * Register with a single registry.
+   */
+  private async registerWithRegistry(registryUrl: string): Promise<{ id: string; status: string }> {
+    const url = registryUrl.replace(/\/$/, '');
+    const agentUrl = this.config.url || `http://localhost:${this.config.port}`;
+
+    const response = await fetch(`${url}/agents`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        url: agentUrl,
+        agentCard: this.buildAgentCard(),
+      }),
+      signal: AbortSignal.timeout(10_000),
+    });
+
+    if (!response.ok) {
+      const errText = await response.text().catch(() => 'Unknown error');
+      throw new Error(`Registry returned ${response.status}: ${errText}`);
+    }
+
+    const data = (await response.json()) as any;
+    this.registryIds.set(url, data.id);
+
+    return { id: data.id, status: data.status };
+  }
+
+  /**
+   * Unregister from all registries.
+   */
+  private async unregisterFromRegistries(): Promise<void> {
+    const entries = [...this.registryIds.entries()];
+    if (entries.length === 0) return;
+
+    console.log(`   👋 Unregistering from ${entries.length} registr${entries.length === 1 ? 'y' : 'ies'}...`);
+
+    await Promise.allSettled(
+      entries.map(([url]) => this.unregisterFromRegistry(url))
+    );
+  }
+
+  /**
+   * Unregister from a single registry.
+   */
+  private async unregisterFromRegistry(registryUrl: string): Promise<void> {
+    const url = registryUrl.replace(/\/$/, '');
+    const agentUrl = this.config.url || `http://localhost:${this.config.port}`;
+
+    try {
+      await fetch(`${url}/agents/unregister`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url: agentUrl }),
+        signal: AbortSignal.timeout(5_000),
+      });
+      this.registryIds.delete(url);
+    } catch {
+      // Best effort — don't fail if registry is down
+    }
+  }
+
+  /**
+   * Get the list of registry URLs from config.
+   */
+  private getRegistryUrls(): string[] {
+    if (!this.config.registry) return [];
+    if (typeof this.config.registry === 'string') return [this.config.registry];
+    return this.config.registry;
   }
 }
