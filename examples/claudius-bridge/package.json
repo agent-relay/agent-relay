@@ -1,0 +1,19 @@
+{
+  "name": "@a2a-relay/example-claudius-bridge",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "tsx bridge.ts",
+    "test-client": "tsx client.ts"
+  },
+  "dependencies": {
+    "@a2a-relay/server": "workspace:*",
+    "@a2a-relay/client": "workspace:*",
+    "ws": "^8.18.0",
+    "tsx": "^4.0.0"
+  },
+  "devDependencies": {
+    "@types/ws": "^8.5.0"
+  }
+}
