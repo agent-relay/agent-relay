@@ -217,13 +217,6 @@ export class AgentRegistry {
             res.status(403).json({ error: 'Invalid or deactivated API key' });
             return;
           }
-
-          if (!this.keyStore.canRegister(apiKeyHeader)) {
-            res.status(403).json({
-              error: `Agent limit reached (${ownerKey.maxAgents}). Contact admin for more.`,
-            });
-            return;
-          }
         }
 
         const body = req.body as RegisterRequest;
@@ -276,6 +269,14 @@ export class AgentRegistry {
         if (existing && existing.ownerKey && ownerKey && existing.ownerKey !== ownerKey.key) {
           res.status(403).json({
             error: 'This agent is owned by another account. Only the original registrant can update it.',
+          });
+          return;
+        }
+
+        // Quota applies only to new registrations; updating an owned agent does not add to the count
+        if (!existing && ownerKey && !this.keyStore.canRegister(ownerKey.key)) {
+          res.status(403).json({
+            error: `Agent limit reached (${ownerKey.maxAgents}). Contact admin for more.`,
           });
           return;
         }
@@ -376,6 +377,9 @@ export class AgentRegistry {
       if (!agent) {
         res.status(404).json({ error: 'Agent not found' });
         return;
+      }
+      if (agent.ownerKey) {
+        this.keyStore.decrementCount(agent.ownerKey);
       }
       this.store.delete(String(req.params.id));
       console.log(`  🗑️  Removed: ${agent.name}`);
